@@ -45,7 +45,7 @@ Please do not report problems with this fork to the Jellyfin project.
 - **Desktop app:** a "CC" option is added for Jellyfin Media Player, which plays live TV with mpv. Only the first caption channel (CC1) is available there.
 - **Subtitle preferences:** captions in the preferred subtitle language turn on automatically when the subtitle mode is "Always", and stay off in every other mode. A manual choice is kept while the same channel is played, until the preferences change. Changed preferences apply the next time a stream starts.
 
-Swiftfin, including on tvOS, plays live TV but does not use this web client. Its player only offers the subtitle streams the server lists, which do not include these captions, so they are not expected to be available there (as of Swiftfin 1.7.2; not tested).
+Swiftfin does not use this web client, and its official version does not offer these captions (as of Swiftfin 1.7.2). [kramerc/Swiftfin](https://github.com/kramerc/Swiftfin) adds them, and has been tested on an Apple TV with its default player, mpv.
 
 ### Publishing a version
 
