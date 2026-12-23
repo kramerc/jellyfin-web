@@ -45,6 +45,7 @@ import Events from '../../utils/events.ts';
 import { includesAny } from '../../utils/container.ts';
 import { isHls } from '../../utils/mediaSource.ts';
 import { getEmbeddedCaptionTracks, showEmbeddedCaptionTrack } from './embeddedCaptions.ts';
+import { getHlsCaptionConfig } from './hlsCaptions.ts';
 
 const NATIVE_UNSUPPORTED_SUBTITLE_CODECS = ['ssa', 'ass', 'pgssub', 'dvdsub', 'vobsub'];
 const ASS_SUBTITLE_CODECS = ['ssa', 'ass'];
@@ -489,7 +490,8 @@ export class HtmlVideoPlayer {
                 console.debug(`completed prefetching hls playlist: ${hlsPlaylistUrl}`);
 
                 loading.hide();
-                streamInfo.url = hlsPlaylistUrl;
+                // Keep playing the master playlist: it joins the transcode started above, and native players
+                // only offer the closed captions declared there
             }, function () {
                 console.error(`error prefetching hls playlist: ${hlsPlaylistUrl}`);
 
@@ -571,9 +573,7 @@ export class HtmlVideoPlayer {
                     maxBufferLength: maxBufferLength,
                     maxMaxBufferLength: maxBufferLength,
                     videoPreference: { preferHDR: true },
-                    // hls.js calls these "Unknown CC" when the playlist does not declare them
-                    captionsTextTrack3Label: 'CC3',
-                    captionsTextTrack4Label: 'CC4',
+                    ...getHlsCaptionConfig(Hls),
                     xhrSetup(xhr) {
                         xhr.withCredentials = includeCorsCredentials;
                     }
