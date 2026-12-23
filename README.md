@@ -35,7 +35,7 @@
 
 This is an unofficial fork of [jellyfin/jellyfin-web](https://github.com/jellyfin/jellyfin-web). It adds closed captions to live TV. It is based on Jellyfin Web 12.4.0, and the changes are on the `kekra/12.4` branch. It is made to be used with [kramerc/jellyfin](https://github.com/kramerc/jellyfin), which declares the captions in its live streams and publishes a Docker image containing both.
 
-Please report problems with this fork here, not to the Jellyfin project.
+Please do not report problems with this fork to the Jellyfin project.
 
 ### Changes
 
