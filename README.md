@@ -31,6 +31,28 @@
 </a>
 </p>
 
+## About this fork
+
+This is an unofficial fork of [jellyfin/jellyfin-web](https://github.com/jellyfin/jellyfin-web). It adds closed captions to live TV. It is based on Jellyfin Web 12.4.0, and the changes are on the `kekra/12.4` branch. It is made to be used with [kramerc/jellyfin](https://github.com/kramerc/jellyfin), which declares the captions in its live streams and publishes a Docker image containing both.
+
+Please report problems with this fork here, not to the Jellyfin project.
+
+### Changes
+
+- **Captions in the subtitle menu:** the CEA-608 captions embedded in live TV can be turned on and off like other subtitles.
+- **Browser captions:** captions are placed where the broadcaster intended, and are shown on time instead of sometimes going missing.
+- **iOS, iPadOS and macOS:** native playback keeps using the playlist that declares the captions, so the system player can offer them.
+- **Desktop app:** a "CC" option is added for Jellyfin Media Player, which plays live TV with mpv. Only the first caption channel (CC1) is available there.
+- **Subtitle preferences:** captions in the preferred subtitle language turn on automatically when the subtitle mode is "Always", and stay off in every other mode. A manual choice is kept while the same channel is played, until the preferences change. Changed preferences apply the next time a stream starts.
+
+The tvOS app does not use this web client, so only the server changes apply to it. Captions there have not been tested.
+
+### Publishing a version
+
+This repository does not publish anything itself. Push a tag such as `12.4.0-kekra6` here first, then push the same tag to `kramerc/jellyfin`, which builds the image.
+
+## About Jellyfin Web
+
 Jellyfin Web is the frontend used for most of the clients available for end users, such as desktop browsers, Android, and iOS. We welcome all contributions and pull requests! If you have a larger feature in mind please open an issue so we can discuss the implementation before you start. Translations can be improved very easily from our <a href="https://translate.jellyfin.org/projects/jellyfin/jellyfin-web">Weblate</a> instance. Look through the following graphic to see if your native language could use some work!
 
 <a href="https://translate.jellyfin.org/engage/jellyfin/?utm_source=widget">
