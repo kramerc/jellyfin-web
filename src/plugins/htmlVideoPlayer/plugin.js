@@ -46,6 +46,7 @@ import { includesAny } from '../../utils/container.ts';
 import { isHls } from '../../utils/mediaSource.ts';
 import { getEmbeddedCaptionTracks, showEmbeddedCaptionTrack } from './embeddedCaptions.ts';
 import { getHlsCaptionConfig } from './hlsCaptions.ts';
+import { EmbeddedCaptionPreference } from '../embeddedCaptionPreference.ts';
 
 const NATIVE_UNSUPPORTED_SUBTITLE_CODECS = ['ssa', 'ass', 'pgssub', 'dvdsub', 'vobsub'];
 const ASS_SUBTITLE_CODECS = ['ssa', 'ass'];
@@ -319,6 +320,7 @@ export class HtmlVideoPlayer {
      * @type {string[] | undefined}
      */
     #supportedFeatures;
+    #embeddedCaptionPreference = new EmbeddedCaptionPreference();
     /**
      * @type {HTMLVideoElement | null | undefined}
      */
@@ -631,10 +633,9 @@ export class HtmlVideoPlayer {
 
         this._currentPlayOptions = options;
 
-        if (!options.mediaSource.IsInfiniteStream) {
-            // The element is reused, so a caption track left over from live TV must not stay visible
-            showEmbeddedCaptionTrack(elem, -1);
-        }
+        // The element is reused, so a caption track left over from the previous stream must not stay visible
+        showEmbeddedCaptionTrack(elem, -1);
+        void this.#embeddedCaptionPreference.load(options).then(() => this.applyEmbeddedCaptionPreference());
 
         if (secondaryTrackValid) {
             this.#secondarySubtitleTrackIndexToSetOnPlaying = options.mediaSource.DefaultSecondarySubtitleStreamIndex == null ? -1 : options.mediaSource.DefaultSecondarySubtitleStreamIndex;
@@ -720,9 +721,32 @@ export class HtmlVideoPlayer {
      * @param {number} index - The track index, or -1 to hide the captions.
      */
     setEmbeddedCaptions(index) {
+        this.#embeddedCaptionPreference.choose(getEmbeddedCaptionTracks(this.#mediaElement)[index] || null);
+        this.showEmbeddedCaptions(index);
+    }
+
+    /**
+     * @private
+     */
+    showEmbeddedCaptions(index) {
         showEmbeddedCaptionTrack(this.#mediaElement, index);
         if (index !== -1) {
             this.setCueAppearance();
+        }
+    }
+
+    /**
+     * Shows the captions matching the subtitle preferences of the user, unless captions are shown already.
+     * @private
+     */
+    applyEmbeddedCaptionPreference() {
+        if (!this.getEmbeddedCaptions().length || this.getEmbeddedCaptions().some(track => track.IsShowing)) {
+            return;
+        }
+
+        const index = this.#embeddedCaptionPreference.findTrack(getEmbeddedCaptionTracks(this.#mediaElement));
+        if (index !== -1) {
+            this.showEmbeddedCaptions(index);
         }
     }
 
@@ -732,6 +756,7 @@ export class HtmlVideoPlayer {
     onTextTracksChanged = () => {
         // Embedded captions are only discovered during playback, so the OSD has to be refreshed
         if (this.getEmbeddedCaptions().length) {
+            this.applyEmbeddedCaptionPreference();
             Events.trigger(this, 'mediastreamschange');
         }
     };
