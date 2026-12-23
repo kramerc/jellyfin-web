@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EmbeddedCaptionPreference } from './embeddedCaptionPreference';
 
-const getCurrentUser = vi.hoisted(() => vi.fn());
+const getUser = vi.hoisted(() => vi.fn());
 vi.mock('lib/jellyfin-apiclient', () => ({
-    ServerConnections: { getApiClient: () => ({ getCurrentUser }) }
+    ServerConnections: { getApiClient: () => ({ getUser, getCurrentUserId: () => 'user' }) }
 }));
 
 const CC3 = { label: 'CC3', language: '' };
@@ -14,7 +14,7 @@ const TRACKS = [ CC3, SPANISH, ENGLISH ];
 
 const channel = (Id: string, IsInfiniteStream = true) => ({ item: { Id, ServerId: 'server' }, mediaSource: { IsInfiniteStream } });
 const setUser = (SubtitleMode: string, SubtitleLanguagePreference: string | null) => {
-    getCurrentUser.mockResolvedValue({ Configuration: { SubtitleMode, SubtitleLanguagePreference } });
+    getUser.mockResolvedValue({ Configuration: { SubtitleMode, SubtitleLanguagePreference } });
 };
 
 describe('EmbeddedCaptionPreference', () => {
@@ -63,12 +63,24 @@ describe('EmbeddedCaptionPreference', () => {
         expect(preference.findTrack(TRACKS)).toBe(2);
     });
 
+    it('should follow changed preferences, even after a manual choice', async () => {
+        await preference.load(channel('a'));
+        preference.choose(ENGLISH);
+        setUser('None', 'eng');
+        await preference.load(channel('a'));
+        expect(preference.findTrack(TRACKS)).toBe(-1);
+
+        setUser('Always', 'eng');
+        await preference.load(channel('a'));
+        expect(preference.findTrack(TRACKS)).toBe(2);
+    });
+
     it('should not pick captions for other media or when the preferences are unavailable', async () => {
         await preference.load(channel('a', false));
         expect(preference.findTrack(TRACKS)).toBe(-1);
 
         vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-        getCurrentUser.mockRejectedValue(new Error('offline'));
+        getUser.mockRejectedValue(new Error('offline'));
         await preference.load(channel('b'));
         expect(preference.findTrack(TRACKS)).toBe(-1);
     });

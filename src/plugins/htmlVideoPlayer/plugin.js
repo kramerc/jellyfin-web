@@ -736,17 +736,12 @@ export class HtmlVideoPlayer {
     }
 
     /**
-     * Shows the captions matching the subtitle preferences of the user, unless captions are shown already.
+     * Shows the captions matching the subtitle preferences of the user and hides the others, which iOS may have enabled itself.
      * @private
      */
     applyEmbeddedCaptionPreference() {
-        if (!this.getEmbeddedCaptions().length || this.getEmbeddedCaptions().some(track => track.IsShowing)) {
-            return;
-        }
-
-        const index = this.#embeddedCaptionPreference.findTrack(getEmbeddedCaptionTracks(this.#mediaElement));
-        if (index !== -1) {
-            this.showEmbeddedCaptions(index);
+        if (this.getEmbeddedCaptions().length) {
+            this.showEmbeddedCaptions(this.#embeddedCaptionPreference.findTrack(getEmbeddedCaptionTracks(this.#mediaElement)));
         }
     }
 
@@ -1178,6 +1173,7 @@ export class HtmlVideoPlayer {
         if (!this.#started) {
             this.#started = true;
             elem.removeAttribute('controls');
+            this.applyEmbeddedCaptionPreference();
 
             loading.hide();
 

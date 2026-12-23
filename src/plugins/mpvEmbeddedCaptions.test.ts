@@ -4,9 +4,9 @@ import Events from 'utils/events';
 
 import { addMpvEmbeddedCaptions } from './mpvEmbeddedCaptions';
 
-const getCurrentUser = vi.hoisted(() => vi.fn());
+const getUser = vi.hoisted(() => vi.fn());
 vi.mock('lib/jellyfin-apiclient', () => ({
-    ServerConnections: { getApiClient: () => ({ getCurrentUser }) }
+    ServerConnections: { getApiClient: () => ({ getUser, getCurrentUserId: () => 'user' }) }
 }));
 
 const OPTIONS = { item: { Id: 'channel', ServerId: 'server' }, mediaSource: { IsInfiniteStream: true } };
@@ -32,7 +32,7 @@ describe('mpvEmbeddedCaptions', () => {
     const userCommand = vi.fn();
 
     beforeEach(() => {
-        getCurrentUser.mockResolvedValue({ Configuration: { SubtitleMode: 'Default' } });
+        getUser.mockResolvedValue({ Configuration: { SubtitleMode: 'Default' } });
         window.api = { player: { userCommand } };
     });
 
@@ -58,7 +58,7 @@ describe('mpvEmbeddedCaptions', () => {
     });
 
     it('should follow the subtitle preferences once playing, unless turned off', async () => {
-        getCurrentUser.mockResolvedValue({ Configuration: { SubtitleMode: 'Always', SubtitleLanguagePreference: 'eng' } });
+        getUser.mockResolvedValue({ Configuration: { SubtitleMode: 'Always', SubtitleLanguagePreference: 'eng' } });
         const player = createPlayer(true);
         await player.play(OPTIONS);
         await flush();

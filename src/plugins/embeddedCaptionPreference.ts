@@ -35,11 +35,14 @@ export function getAutomaticCaptionLanguages(configuration: UserDto['Configurati
  * Decides which embedded caption track to show.
  *
  * The server applies the subtitle preferences of the user to the subtitle streams it knows, which do not include the captions
- * embedded in live TV. A choice the user makes wins over the preferences for as long as the same channel is played.
+ * embedded in live TV. A choice the user makes wins for as long as the same channel is played and the preferences stay the same.
  */
 export class EmbeddedCaptionPreference {
     private itemId?: string;
     private languages: string[] | null = null;
+    private isLoaded = false;
+    /** The preferences the choice was made with */
+    private loadedPreferences?: string;
     /** The label of the chosen track, null when turned off or undefined when nothing was chosen */
     private choice?: string | null;
 
@@ -51,16 +54,27 @@ export class EmbeddedCaptionPreference {
         }
         this.itemId = itemId;
         this.languages = null;
+        this.isLoaded = false;
 
         if (!mediaSource?.IsInfiniteStream || !item?.ServerId) return;
 
         try {
-            const user = await ServerConnections.getApiClient(item.ServerId)?.getCurrentUser();
-            if (this.itemId === itemId) {
-                this.languages = getAutomaticCaptionLanguages(user?.Configuration);
+            const apiClient = ServerConnections.getApiClient(item.ServerId);
+            // getCurrentUser() caches the user, so it would miss changes to the preferences
+            const user = await apiClient?.getUser(apiClient.getCurrentUserId());
+            if (this.itemId !== itemId) return;
+
+            this.languages = getAutomaticCaptionLanguages(user?.Configuration);
+            const preferences = `${user?.Configuration?.SubtitleMode}|${user?.Configuration?.SubtitleLanguagePreference}`;
+            if (preferences !== this.loadedPreferences) {
+                this.choice = undefined;
             }
+            this.loadedPreferences = preferences;
         } catch (err) {
             console.warn('[EmbeddedCaptionPreference] failed to get the subtitle preferences', err);
+        }
+        if (this.itemId === itemId) {
+            this.isLoaded = true;
         }
     }
 
@@ -71,6 +85,8 @@ export class EmbeddedCaptionPreference {
 
     /** Gets the index of the track to show, or -1 when there is none. */
     findTrack(tracks: CaptionTrack[]) {
+        if (!this.isLoaded) return -1;
+
         if (this.choice !== undefined) {
             return tracks.findIndex(track => track.label === this.choice);
         }
