@@ -44,6 +44,7 @@ import { setBackdropTransparency, TRANSPARENCY_LEVEL } from '../../components/ba
 import Events from '../../utils/events.ts';
 import { includesAny } from '../../utils/container.ts';
 import { isHls } from '../../utils/mediaSource.ts';
+import { getEmbeddedCaptionTracks, showEmbeddedCaptionTrack } from './embeddedCaptions.ts';
 
 const NATIVE_UNSUPPORTED_SUBTITLE_CODECS = ['ssa', 'ass', 'pgssub', 'dvdsub', 'vobsub'];
 const ASS_SUBTITLE_CODECS = ['ssa', 'ass'];
@@ -570,6 +571,9 @@ export class HtmlVideoPlayer {
                     maxBufferLength: maxBufferLength,
                     maxMaxBufferLength: maxBufferLength,
                     videoPreference: { preferHDR: true },
+                    // hls.js calls these "Unknown CC" when the playlist does not declare them
+                    captionsTextTrack3Label: 'CC3',
+                    captionsTextTrack4Label: 'CC4',
                     xhrSetup(xhr) {
                         xhr.withCredentials = includeCorsCredentials;
                     }
@@ -626,6 +630,11 @@ export class HtmlVideoPlayer {
         this.#audioTrackIndexToSetOnPlaying = options.playMethod === 'Transcode' ? null : options.mediaSource.DefaultAudioStreamIndex;
 
         this._currentPlayOptions = options;
+
+        if (!options.mediaSource.IsInfiniteStream) {
+            // The element is reused, so a caption track left over from live TV must not stay visible
+            showEmbeddedCaptionTrack(elem, -1);
+        }
 
         if (secondaryTrackValid) {
             this.#secondarySubtitleTrackIndexToSetOnPlaying = options.mediaSource.DefaultSecondarySubtitleStreamIndex == null ? -1 : options.mediaSource.DefaultSecondarySubtitleStreamIndex;
@@ -690,6 +699,42 @@ export class HtmlVideoPlayer {
     isShowingSubtitleOffsetEnabled() {
         return this.#showTrackOffset;
     }
+
+    /**
+     * Gets the closed captions found inside the current live stream.
+     * @returns {{ DisplayTitle: string, IsShowing: boolean }[]} The caption tracks.
+     */
+    getEmbeddedCaptions() {
+        if (!this._currentPlayOptions?.mediaSource?.IsInfiniteStream) {
+            return [];
+        }
+
+        return getEmbeddedCaptionTracks(this.#mediaElement).map(track => ({
+            DisplayTitle: track.label || track.language || 'CC',
+            IsShowing: track.mode === 'showing'
+        }));
+    }
+
+    /**
+     * Shows one of the tracks returned by getEmbeddedCaptions.
+     * @param {number} index - The track index, or -1 to hide the captions.
+     */
+    setEmbeddedCaptions(index) {
+        showEmbeddedCaptionTrack(this.#mediaElement, index);
+        if (index !== -1) {
+            this.setCueAppearance();
+        }
+    }
+
+    /**
+     * @private
+     */
+    onTextTracksChanged = () => {
+        // Embedded captions are only discovered during playback, so the OSD has to be refreshed
+        if (this.getEmbeddedCaptions().length) {
+            Events.trigger(this, 'mediastreamschange');
+        }
+    };
 
     /**
      * @private
@@ -984,6 +1029,7 @@ export class HtmlVideoPlayer {
             videoElement.removeEventListener('click', this.onClick);
             videoElement.removeEventListener('dblclick', this.onDblClick);
             videoElement.removeEventListener('waiting', this.onWaiting);
+            videoElement.textTracks?.removeEventListener?.('addtrack', this.onTextTracksChanged);
             videoElement.removeEventListener('error', this.onError); // bound in htmlMediaHelper
 
             resetSrc(videoElement);
@@ -1846,6 +1892,7 @@ export class HtmlVideoPlayer {
                 videoElement.addEventListener('click', this.onClick);
                 videoElement.addEventListener('dblclick', this.onDblClick);
                 videoElement.addEventListener('waiting', this.onWaiting);
+                videoElement.textTracks?.addEventListener?.('addtrack', this.onTextTracksChanged);
                 if (options.backdropUrl) {
                     videoElement.poster = options.backdropUrl;
                 }

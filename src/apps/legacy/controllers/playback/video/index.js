@@ -34,6 +34,8 @@ import LibraryMenu from 'scripts/libraryMenu';
 import { setBackdropTransparency, TRANSPARENCY_LEVEL } from 'components/backdrop/backdrop';
 import { pluginManager } from 'components/pluginManager';
 
+const EMBEDDED_CAPTIONS_PREFIX = 'embeddedcaptions-';
+
 function getOpenedDialog() {
     return document.querySelector('.dialogContainer .dialog.opened');
 }
@@ -211,7 +213,7 @@ export default function (view) {
         btnFastForward.disabled = false;
         btnRewind.disabled = false;
 
-        if (playbackManager.subtitleTracks(player).length) {
+        if (playbackManager.subtitleTracks(player).length || player.getEmbeddedCaptions?.().length) {
             view.querySelector('.btnSubtitles').classList.remove('hide');
             toggleSubtitleSync();
         } else {
@@ -1106,6 +1108,8 @@ export default function (view) {
         const player = currentPlayer;
         const streams = playbackManager.subtitleTracks(player);
         const secondaryStreams = playbackManager.secondarySubtitleTracks(player);
+        const embeddedCaptions = player.getEmbeddedCaptions?.() || [];
+        const isShowingEmbeddedCaptions = embeddedCaptions.some(track => track.IsShowing);
         let currentIndex = playbackManager.getSubtitleStreamIndex(player);
 
         if (currentIndex == null) {
@@ -1122,11 +1126,19 @@ export default function (view) {
                 id: stream.Index
             };
 
-            if (stream.Index === currentIndex) {
+            if (stream.Index === currentIndex && !isShowingEmbeddedCaptions) {
                 opt.selected = true;
             }
 
             return opt;
+        });
+
+        embeddedCaptions.forEach((track, i) => {
+            menuItems.push({
+                name: track.DisplayTitle,
+                id: `${EMBEDDED_CAPTIONS_PREFIX}${i}`,
+                selected: track.IsShowing
+            });
         });
 
         /**
@@ -1165,8 +1177,17 @@ export default function (view) {
                     } catch (e) {
                         console.error(e);
                     }
+                } else if (String(id).startsWith(EMBEDDED_CAPTIONS_PREFIX)) {
+                    if (currentIndex !== -1) {
+                        playbackManager.setSubtitleStreamIndex(-1, player);
+                    }
+                    player.setEmbeddedCaptions(parseInt(String(id).slice(EMBEDDED_CAPTIONS_PREFIX.length), 10));
                 } else {
                     const index = parseInt(id, 10);
+
+                    if (isShowingEmbeddedCaptions) {
+                        player.setEmbeddedCaptions(-1);
+                    }
 
                     if (index !== currentIndex) {
                         playbackManager.setSubtitleStreamIndex(index, player);
